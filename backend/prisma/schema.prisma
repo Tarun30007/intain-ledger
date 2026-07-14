@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ORIGINATOR
+  SERVICER
+  INVESTOR
+  AUDITOR
+}
+
+enum LoanStatus {
+  PENDING
+  ACTIVE
+  CLOSED
+  DEFAULTED
+}
+
+enum EventType {
+  LOAN_CREATED
+  PAYMENT
+  STATUS_CHANGED
+  INTEREST_ADDED
+  LATE_FEE
+}
+
+model Stakeholder {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      Role
+  createdAt DateTime @default(now())
+
+  loans Loan[]
+}
+
+model Loan {
+  id             String   @id @default(cuid())
+  loanNumber     String   @unique
+  borrowerName   String
+  principalAmount Decimal
+  interestRate   Float
+  status         LoanStatus @default(PENDING)
+
+  stakeholderId String
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id])
+
+  ledgerEvents LedgerEvent[]
+  accounts     Account[]
+
+  createdAt DateTime @default(now())
+}
+
+model LedgerEvent {
+  id           String   @id @default(cuid())
+
+  loanId       String
+  loan         Loan @relation(fields: [loanId], references: [id])
+
+  eventType    EventType
+
+  payload      Json
+
+  previousHash String?
+  currentHash  String
+
+  createdAt DateTime @default(now())
+
+  postings LedgerPosting[]
+}
+
+model LedgerPosting {
+  id String @id @default(cuid())
+
+  eventId String
+  event LedgerEvent @relation(fields: [eventId], references: [id])
+
+  debitAccount String
+  creditAccount String
+
+  amount Decimal
+}
+
+model Account {
+  id String @id @default(cuid())
+
+  loanId String
+  loan Loan @relation(fields: [loanId], references: [id])
+
+  accountName String
+  balance Decimal @default(0)
+}
